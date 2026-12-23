@@ -1,0 +1,911 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TomatoLive | Live Order Tracking</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+:root {
+    --orange: #fc8019;
+    --dark: #282c3f;
+    --muted: #686b78;
+    --green: #60b246;
+    --background: #f7f7f7;
+    --border: #eeeeee;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: var(--background);
+    color: var(--dark);
+}
+
+.navbar {
+    height: 76px;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 7%;
+    box-shadow: 0 2px 10px rgba(0,0,0,.05);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--orange);
+}
+
+.brand-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    color: white;
+    background: var(--orange);
+    font-size: 23px;
+}
+
+.nav-label {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.page {
+    max-width: 1250px;
+    margin: 30px auto;
+    padding: 0 22px;
+}
+
+.heading {
+    margin-bottom: 22px;
+}
+
+.heading h1 {
+    margin: 0 0 8px;
+    font-size: 27px;
+}
+
+.heading p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.order-input-card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    display: flex;
+    align-items: end;
+    gap: 15px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.04);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.field label {
+    font-size: 13px;
+    font-weight: bold;
+}
+
+input {
+    height: 43px;
+    width: 190px;
+    padding: 0 12px;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+    font-size: 15px;
+    outline: none;
+}
+
+input:focus {
+    border-color: var(--orange);
+}
+
+button {
+    height: 43px;
+    border: none;
+    background: var(--orange);
+    color: white;
+    border-radius: 7px;
+    padding: 0 22px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #e96d08;
+}
+
+.connection {
+    font-size: 13px;
+    color: var(--muted);
+    margin-left: auto;
+    padding-bottom: 12px;
+}
+
+.dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #999;
+    margin-right: 6px;
+}
+
+.connected .dot {
+    background: var(--green);
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 1fr 350px;
+    gap: 20px;
+    align-items: start;
+}
+
+.map-card, .card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.04);
+    overflow: hidden;
+}
+
+.card-heading {
+    padding: 19px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 16px;
+    font-weight: bold;
+}
+
+#map {
+    width: 100%;
+    height: 510px;
+    z-index: 1;
+}
+
+.map-footer {
+    padding: 13px 18px;
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.legend-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.rider-dot { background: #2878e5; }
+.destination-dot { background: #28a745; }
+.route-dot { background: var(--orange); }
+
+.side {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.delivery-card {
+    padding: 21px;
+}
+
+.delivery-label {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 10px;
+}
+
+.eta-value {
+    font-size: 29px;
+    font-weight: 800;
+    color: var(--green);
+    margin-bottom: 7px;
+}
+
+.eta-subtitle {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.divider {
+    height: 1px;
+    background: var(--border);
+    margin: 18px 0;
+}
+
+.status-pill {
+    display: inline-block;
+    padding: 7px 12px;
+    border-radius: 20px;
+    background: #fff3e8;
+    color: #d66b13;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.rider-details {
+    padding: 20px;
+}
+
+.rider-profile {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.rider-avatar {
+    height: 52px;
+    width: 52px;
+    border-radius: 50%;
+    background: #fff0e3;
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+}
+
+.rider-name {
+    font-weight: bold;
+    font-size: 16px;
+}
+
+.rider-caption {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.location-info {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.progress-card {
+    padding: 20px;
+}
+
+.progress-title {
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+.step {
+    display: flex;
+    gap: 13px;
+    position: relative;
+    padding-bottom: 21px;
+}
+
+.step:last-child {
+    padding-bottom: 0;
+}
+
+.step-marker {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #ccc;
+    background: white;
+    border-radius: 50%;
+    flex-shrink: 0;
+    z-index: 2;
+}
+
+.step.done .step-marker {
+    background: var(--green);
+    border-color: var(--green);
+}
+
+.step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 20px;
+    height: calc(100% - 20px);
+    border-left: 2px solid #ddd;
+}
+
+.step.done:not(:last-child)::after {
+    border-color: var(--green);
+}
+
+.step-text {
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.step-time {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 5px;
+    font-weight: normal;
+}
+
+.route-message {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    line-height: 1.5;
+}
+
+.footer {
+    text-align: center;
+    color: #999;
+    font-size: 12px;
+    padding: 25px;
+}
+
+.map-marker {
+    width: 24px;
+    height: 24px;
+    border: 3px solid white;
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+
+.rider-icon { background: #2878e5; }
+.destination-icon { background: #28a745; }
+
+@media(max-width: 850px) {
+    .layout {
+        grid-template-columns: 1fr;
+    }
+
+    #map {
+        height: 390px;
+    }
+
+    .side {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .progress-card {
+        grid-column: 1 / -1;
+    }
+}
+
+@media(max-width: 550px) {
+    .navbar {
+        padding: 0 18px;
+    }
+
+    .page {
+        margin-top: 20px;
+        padding: 0 12px;
+    }
+
+    .order-input-card {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    input {
+        width: 100%;
+    }
+
+    .connection {
+        margin-left: 0;
+        padding: 0;
+    }
+
+    .side {
+        display: flex;
+    }
+
+    #map {
+        height: 350px;
+    }
+
+    .heading h1 {
+        font-size: 22px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header class="navbar">
+    <div class="brand">
+        <div class="brand-icon">🍅</div>
+        TomatoLive
+    </div>
+    <div class="nav-label">Live Order Tracking</div>
+</header>
+
+<main class="page">
+
+    <div class="heading">
+        <h1>Track your order</h1>
+        <p>Your food is on its way. Follow your delivery partner live.</p>
+    </div>
+
+    <section class="order-input-card">
+        <div class="field">
+            <label for="orderId">Enter your Order ID</label>
+            <input type="number" id="orderId" value="9" min="1">
+        </div>
+
+        <button onclick="connectTracking()">Track Order</button>
+
+        <div class="connection" id="connection">
+            <span class="dot"></span>
+            Not connected
+        </div>
+    </section>
+
+    <div class="layout">
+
+        <section class="map-card">
+            <div class="card-heading">Live delivery location</div>
+
+            <div id="map"></div>
+
+            <div class="map-footer">
+                <span><i class="legend-dot rider-dot"></i>Delivery partner</span>
+                <span><i class="legend-dot destination-dot"></i>Your location</span>
+                <span><i class="legend-dot route-dot"></i>Delivery route</span>
+            </div>
+        </section>
+
+        <aside class="side">
+
+            <section class="card delivery-card">
+                <div class="delivery-label">Estimated delivery time</div>
+                <div class="eta-value" id="eta">-- min</div>
+                <div class="eta-subtitle" id="distance">Distance: --</div>
+
+                <div class="divider"></div>
+
+                <div class="delivery-label">Current order status</div>
+                <span class="status-pill" id="orderStatus">Waiting for update</span>
+                <p class="route-message" id="routeStatus">Route: Waiting for locations</p>
+            </section>
+
+            <section class="card">
+                <div class="card-heading">Your delivery partner</div>
+
+                <div class="rider-details">
+                    <div class="rider-profile">
+                        <div class="rider-avatar">🛵</div>
+                        <div>
+                            <div class="rider-name" id="riderName">Waiting for rider</div>
+                            <div class="rider-caption">TomatoLive delivery partner</div>
+                        </div>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <div class="location-info">
+                        <div id="latitude">Latitude: --</div>
+                        <div id="longitude">Longitude: --</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card progress-card">
+                <div class="progress-title">Order progress</div>
+
+                <div class="step" id="step1">
+                    <div class="step-marker"></div>
+                    <div>
+                        <div class="step-text">Order placed</div>
+                        <div class="step-time">Your order has been received</div>
+                    </div>
+                </div>
+
+                <div class="step" id="step2">
+                    <div class="step-marker"></div>
+                    <div>
+                        <div class="step-text">Rider assigned</div>
+                        <div class="step-time">Delivery partner assigned</div>
+                    </div>
+                </div>
+
+                <div class="step" id="step3">
+                    <div class="step-marker"></div>
+                    <div>
+                        <div class="step-text">Picked up</div>
+                        <div class="step-time">Food picked up from restaurant</div>
+                    </div>
+                </div>
+
+                <div class="step" id="step4">
+                    <div class="step-marker"></div>
+                    <div>
+                        <div class="step-text">On the way</div>
+                        <div class="step-time">Rider is heading to you</div>
+                    </div>
+                </div>
+
+                <div class="step" id="step5">
+                    <div class="step-marker"></div>
+                    <div>
+                        <div class="step-text">Delivered</div>
+                        <div class="step-time">Enjoy your meal!</div>
+                    </div>
+                </div>
+            </section>
+
+        </aside>
+    </div>
+</main>
+
+<footer class="footer">
+    © 2026 TomatoLive · Real-time food delivery tracking
+</footer>
+
+<script>
+let stompClient = null;
+let map = null;
+let riderMarker = null;
+let destinationMarker = null;
+let routeLine = null;
+let destinationPosition = null;
+let lastRouteRiderPosition = null;
+let routeRequestInProgress = false;
+let routeRequestPending = false;
+let currentOrderId = null;
+
+const riderIcon = L.divIcon({
+    className: "",
+    html: '<div class="map-marker rider-icon"></div>',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12]
+});
+
+const destinationIcon = L.divIcon({
+    className: "",
+    html: '<div class="map-marker destination-icon"></div>',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12]
+});
+
+function initializeMap() {
+    if (map) map.remove();
+
+    map = L.map("map").setView([17.385, 78.4867], 13);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    riderMarker = null;
+    destinationMarker = null;
+    routeLine = null;
+    destinationPosition = null;
+    lastRouteRiderPosition = null;
+    routeRequestInProgress = false;
+    routeRequestPending = false;
+}
+
+function setConnection(message, connected = false) {
+    const element = document.getElementById("connection");
+    element.innerHTML =
+        '<span class="dot"></span>' + message;
+    element.classList.toggle("connected", connected);
+}
+
+function updateRiderLocation(latitude, longitude) {
+    if (latitude == null || longitude == null) return;
+
+    const position = [Number(latitude), Number(longitude)];
+
+    if (!position.every(Number.isFinite)) return;
+
+    if (!riderMarker) {
+        riderMarker = L.marker(position, { icon: riderIcon })
+            .addTo(map)
+            .bindPopup("Delivery partner");
+    } else {
+        riderMarker.setLatLng(position);
+    }
+}
+
+function updateDestination(latitude, longitude) {
+    if (latitude == null || longitude == null) return;
+
+    const position = [Number(latitude), Number(longitude)];
+
+    if (!position.every(Number.isFinite)) return;
+
+    destinationPosition = position;
+
+    if (!destinationMarker) {
+        destinationMarker = L.marker(position, { icon: destinationIcon })
+            .addTo(map)
+            .bindPopup("Delivery destination");
+    } else {
+        destinationMarker.setLatLng(position);
+    }
+}
+
+function calculateStraightDistance(a, b) {
+    const radians = value => value * Math.PI / 180;
+    const radius = 6371;
+
+    const dLat = radians(b[0] - a[0]);
+    const dLon = radians(b[1] - a[1]);
+
+    const lat1 = radians(a[0]);
+    const lat2 = radians(b[0]);
+
+    const value =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1) * Math.cos(lat2) *
+        Math.sin(dLon / 2) ** 2;
+
+    return 2 * radius *
+        Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
+async function drawRoadRoute() {
+    if (!riderMarker || !destinationPosition) return;
+
+    const riderPosition = [
+        riderMarker.getLatLng().lat,
+        riderMarker.getLatLng().lng
+    ];
+
+    if (lastRouteRiderPosition &&
+        calculateStraightDistance(lastRouteRiderPosition, riderPosition) < 0.05 &&
+        routeLine) return;
+
+    if (routeRequestInProgress) {
+        routeRequestPending = true;
+        return;
+    }
+
+    routeRequestInProgress = true;
+    routeRequestPending = false;
+
+    const requestedPosition = riderPosition;
+
+    try {
+        const start = requestedPosition[1] + "," + requestedPosition[0];
+        const end = destinationPosition[1] + "," + destinationPosition[0];
+
+        const url =
+            "https://router.project-osrm.org/route/v1/driving/" +
+            start + ";" + end +
+            "?overview=full&geometries=geojson";
+
+        const response = await fetch(url);
+
+        if (!response.ok) throw new Error("Routing service unavailable");
+
+        const data = await response.json();
+
+        if (!data.routes || !data.routes.length) {
+            throw new Error("No road route found");
+        }
+
+        const route = data.routes[0];
+
+        const coordinates = route.geometry.coordinates.map(point => [
+            point[1], point[0]
+        ]);
+
+        if (routeLine) map.removeLayer(routeLine);
+
+        routeLine = L.polyline(coordinates, {
+            color: "#fc8019",
+            weight: 6,
+            opacity: 0.9
+        }).addTo(map);
+
+        lastRouteRiderPosition = requestedPosition;
+
+        document.getElementById("routeStatus").innerText =
+            "Road route updated successfully";
+
+        document.getElementById("distance").innerText =
+            "Distance: " + (route.distance / 1000).toFixed(2) + " km";
+
+        document.getElementById("eta").innerText =
+            Math.ceil(route.duration / 60) + " min";
+
+        map.fitBounds(L.latLngBounds(coordinates), {
+            padding: [40, 40],
+            maxZoom: 16
+        });
+
+    } catch (error) {
+        console.error("Route error:", error);
+
+        document.getElementById("routeStatus").innerText =
+            "Unable to calculate road route";
+
+    } finally {
+        routeRequestInProgress = false;
+
+        if (routeRequestPending) {
+            routeRequestPending = false;
+            drawRoadRoute();
+        }
+    }
+}
+
+function updateProgress(status) {
+    const orderSteps = [
+        "CREATED",
+        "ASSIGNED",
+        "PICKED_UP",
+        "OUT_FOR_DELIVERY",
+        "DELIVERED"
+    ];
+
+    const current = orderSteps.indexOf(
+        String(status || "").toUpperCase()
+    );
+
+    orderSteps.forEach((step, index) => {
+        document.getElementById("step" + (index + 1))
+            .classList.toggle("done", current >= index);
+    });
+
+    document.getElementById("orderStatus").innerText =
+        String(status || "Waiting for update").replaceAll("_", " ");
+}
+
+async function loadCurrentLocation(orderId) {
+    try {
+        const response = await fetch("/api/tracking/" + orderId);
+
+        if (!response.ok) {
+            throw new Error("Unable to load tracking details");
+        }
+
+        const data = await response.json();
+
+        document.getElementById("riderName").innerText =
+            data.riderName || "Rider not assigned";
+
+        document.getElementById("latitude").innerText =
+            "Latitude: " + (data.riderLatitude ?? "--");
+
+        document.getElementById("longitude").innerText =
+            "Longitude: " + (data.riderLongitude ?? "--");
+
+        updateProgress(data.orderStatus);
+
+        updateRiderLocation(
+            data.riderLatitude,
+            data.riderLongitude
+        );
+
+        updateDestination(
+            data.deliveryLatitude,
+            data.deliveryLongitude
+        );
+
+        await drawRoadRoute();
+
+    } catch (error) {
+        console.error(error);
+        setConnection("Unable to load tracking information");
+    }
+}
+
+async function updateETA(orderId) {
+    try {
+        const response = await fetch("/api/eta/" + orderId);
+
+        if (!response.ok) throw new Error("ETA unavailable");
+
+        const data = await response.json();
+
+        if (!routeLine) {
+            document.getElementById("distance").innerText =
+                "Distance: " + data.distanceKm + " km";
+
+            document.getElementById("eta").innerText =
+                data.estimatedMinutes + " min";
+        }
+    } catch (error) {
+        console.error("ETA error:", error);
+    }
+}
+
+function connectTracking() {
+    const orderId = document.getElementById("orderId").value;
+
+    if (!orderId || Number(orderId) <= 0) {
+        alert("Enter a valid Order ID");
+        return;
+    }
+
+    currentOrderId = orderId;
+
+    if (stompClient) {
+        stompClient.deactivate();
+        stompClient = null;
+    }
+
+    initializeMap();
+
+    setConnection("Connecting...");
+
+    document.getElementById("routeStatus").innerText =
+        "Waiting for locations";
+
+    stompClient = new StompJs.Client({
+        webSocketFactory: () => new SockJS("/ws-tracking"),
+        reconnectDelay: 5000,
+
+        onConnect: () => {
+            setConnection("Live tracking connected", true);
+
+            loadCurrentLocation(orderId);
+            updateETA(orderId);
+
+            stompClient.subscribe(
+                "/topic/tracking/" + orderId,
+                async message => {
+                    const data = JSON.parse(message.body);
+
+                    document.getElementById("latitude").innerText =
+                        "Latitude: " + (data.latitude ?? "--");
+
+                    document.getElementById("longitude").innerText =
+                        "Longitude: " + (data.longitude ?? "--");
+
+                    if (data.status) updateProgress(data.status);
+
+                    updateRiderLocation(data.latitude, data.longitude);
+
+                    await drawRoadRoute();
+
+                    updateETA(currentOrderId);
+                }
+            );
+        },
+
+        onStompError: () => {
+            setConnection("WebSocket server error");
+        },
+
+        onWebSocketError: () => {
+            setConnection("WebSocket connection error");
+        }
+    });
+
+    stompClient.activate();
+}
+
+initializeMap();
+</script>
+
+</body>
+</html>
+```
