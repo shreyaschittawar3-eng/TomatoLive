@@ -17,8 +17,6 @@ A real-time food delivery and rider dispatch backend built using Java and Spring
 - **ETA calculation:** Estimate delivery time based on available location and distance data.
 - **Asynchronous messaging:** RabbitMQ producer and consumer components for order dispatch events.
 
-> Note: This README describes the current implementation. Advanced features such as Redis-based GEO storage, fully race-safe dispatch under high concurrency, payment webhooks, and AI support should not be considered complete unless separately implemented and tested.
-
 ## Technology Stack
 
 | Component | Technology |
@@ -90,12 +88,12 @@ Create the MySQL database:
 CREATE DATABASE tomatolive_db;
 ```
 
-Configure your database credentials using environment variables.
+Configured database credentials using environment variables.
 
 Example PowerShell configuration:
 
 ```powershell
-$env:DB_PASSWORD = "your_mysql_password"
+$env:DB_PASSWORD = "my_mysql_password"
 ```
 
 Do not commit real passwords or secret keys to GitHub.
@@ -222,9 +220,7 @@ Recommended testing sequence:
 
 ## Current Development Status
 
-TomatoLive is under active development. The current repository contains the foundational backend, authentication, order and rider management, dispatch, messaging, and tracking components.
-
-Further work can include stronger concurrent dispatch guarantees, optimized geospatial storage, payment integration, automated integration tests, and AI-powered customer support.
+TomatoLive is under active development. The current repository contains the  backend, authentication, order and rider management, dispatch, messaging, and tracking components.
 
 ## Repository
 
